@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Restaurant {
+  id               String      @id @default(cuid())
+  name             String
+  slug             String      @unique
+  email            String      @unique
+  passwordHash     String
+  category         String
+  description      String
+  city             String
+  cuisine          String
+  audience         String
+  defaultOffer     String
+  budgetPreference Int
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  locations        Location[]
+  campaigns        Campaign[]
+  memories         Memory[]
+  agentRuns        AgentRun[]
+  approvals        Approval[]
+}
+
+model Location {
+  id           String     @id @default(cuid())
+  restaurantId String
+  name         String
+  address      String
+  city         String
+  serviceHours String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+}
+
+model Creator {
+  id               String        @id @default(cuid())
+  name             String
+  handle           String        @unique
+  city             String
+  primaryPlatform  String
+  niches           String
+  followerCount    Int
+  engagementRate   Float
+  averageViews     Int
+  qualityScore     Int
+  reliabilityScore Int
+  baseRate         Int
+  bio              String
+  createdAt        DateTime      @default(now())
+  invites          Invite[]
+  bookings         Booking[]
+  deliverables     Deliverable[]
+  metrics          Metric[]
+}
+
+model Campaign {
+  id           String        @id @default(cuid())
+  restaurantId String
+  title        String
+  goal         String
+  offer        String
+  budget       Int
+  targetCity   String
+  startDate    DateTime
+  endDate      DateTime
+  status       String        @default("PLANNED")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  invites      Invite[]
+  bookings     Booking[]
+  deliverables Deliverable[]
+  metrics      Metric[]
+}
+
+model Invite {
+  id           String    @id @default(cuid())
+  campaignId   String
+  creatorId    String
+  status       String    @default("DRAFT")
+  compensation Int
+  message      String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  campaign     Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  creator      Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+}
+
+model Booking {
+  id          String     @id @default(cuid())
+  campaignId  String
+  inviteId    String?
+  creatorId   String
+  locationId  String
+  scheduledAt DateTime
+  status      String     @default("PROPOSED")
+  notes       String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  invite      Invite?    @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  creator     Creator    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  location    Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  deliverables Deliverable[]
+}
+
+model Deliverable {
+  id             String    @id @default(cuid())
+  campaignId     String
+  bookingId      String?
+  creatorId      String
+  platform       String
+  contentUrl     String
+  caption        String
+  approvalStatus String    @default("NEEDS_REVIEW")
+  postedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  booking        Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  creator        Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  metrics        Metric[]
+}
+
+model Metric {
+  id                String      @id @default(cuid())
+  campaignId        String
+  deliverableId     String
+  creatorId         String
+  views             Int
+  likes             Int
+  comments          Int
+  saves             Int
+  shares            Int
+  redemptions       Int
+  attributedRevenue Int
+  cost              Int
+  createdAt         DateTime    @default(now())
+  campaign          Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  deliverable       Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+  creator           Creator     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+}
+
+model Memory {
+  id           String     @id @default(cuid())
+  restaurantId String
+  type         String
+  key          String
+  value        String
+  confidence   Float      @default(0.8)
+  source       String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+}
+
+model AgentRun {
+  id              String     @id @default(cuid())
+  restaurantId    String
+  agent           String
+  provider        String
+  mode            String
+  prompt          String
+  contextSnapshot String
+  output          String
+  status          String     @default("COMPLETED")
+  createdAt       DateTime   @default(now())
+  restaurant      Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  toolCalls       ToolCall[]
+  approvals       Approval[]
+}
+
+model ToolCall {
+  id         String   @id @default(cuid())
+  agentRunId String
+  name       String
+  input      String
+  output     String
+  status     String
+  createdAt  DateTime @default(now())
+  agentRun   AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+}
+
+model Approval {
+  id             String     @id @default(cuid())
+  restaurantId   String
+  agentRunId     String?
+  toolName       String
+  proposedAction String
+  rationale      String
+  status         String     @default("PENDING")
+  result         String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  agentRun       AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+}
