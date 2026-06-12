@@ -1,15 +1,14 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
-import { getCurrentRestaurant } from "@/lib/auth";
-import { getDashboardData } from "@/lib/dashboard-data";
+import { getDashboardData, getSessionFirm } from "@/lib/backend-client";
 
 export default async function HomePage() {
-  const restaurant = await getCurrentRestaurant();
+  const firm = await getSessionFirm();
 
-  if (!restaurant) {
+  if (!firm) {
     redirect("/login");
   }
 
-  const data = await getDashboardData(restaurant.id);
+  const data = await getDashboardData(firm.id);
   return <AppShell initialData={data} />;
 }

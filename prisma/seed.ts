@@ -3,399 +3,338 @@ import { hashPassword } from "../lib/password";
 
 const prisma = new PrismaClient();
 
+const rfpText = `
+ArcWorks is piloting Snaptrude for a 72,000 SF high school concept study in Austin.
+The RFP requires classrooms, science labs, administration, media center, cafeteria, gymnasium,
+student commons, special education rooms, secure vestibule, outdoor learning court, and service access.
+The district expects a first concept package in 10 business days with area summary, adjacency diagram,
+massing options, sun exposure notes, and a Revit-ready export path.
+Classrooms should average 850 SF. Science labs should average 1,200 SF and sit near prep/storage.
+Administration must be near the secure entry. Student commons should connect media center, cafeteria,
+and outdoor learning. Gym should have after-hours access without opening the full school.
+`;
+
+const standardsText = `
+ArcWorks room naming uses title case and avoids abbreviations in client-facing outputs.
+Departments are grouped as Learning, Administration, Community, Athletics, Support, and Outdoor.
+Area tables should show net area, quantity, department, target area, and notes.
+Preferred presentation style is clean white sheets with muted blue accents, one key diagram per sheet,
+and clear source notes for any code or RFP-driven assumption.
+Revit exports should preserve room names, department parameters, levels, floor objects, wall types,
+and furniture placeholders where available.
+`;
+
+const excelText = `
+Department,Space,Quantity,Target Area SF,Notes
+Learning,General Classroom,24,850,Cluster by grade level
+Learning,Science Lab,6,1200,Near prep storage
+Learning,Small Group Room,8,250,Near classrooms
+Administration,Reception,1,450,Near secure vestibule
+Administration,Principal Office,1,180,Near reception
+Community,Media Center,1,4200,Connect to student commons
+Community,Cafeteria,1,6200,Connect kitchen and commons
+Athletics,Gymnasium,1,9600,After-hours access
+Support,Kitchen,1,1800,Service access required
+Outdoor,Outdoor Learning Court,1,5000,Connect commons and classrooms
+`;
+
+function metadata(type: string, tags: string[]) {
+  return JSON.stringify({ parser: "seed", type, tags });
+}
+
+async function createDocument(firmId: string, type: string, filename: string, text: string, tags: string[]) {
+  const document = await prisma.uploadedDocument.create({
+    data: {
+      firmId,
+      type,
+      filename,
+      extractedText: text.trim(),
+      parsedMetadata: metadata(type, tags)
+    }
+  });
+
+  const paragraphs = text
+    .split(/\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  await prisma.documentChunk.createMany({
+    data: paragraphs.map((paragraph, index) => ({
+      firmId,
+      uploadedDocumentId: document.id,
+      category: type,
+      text: paragraph,
+      tags: JSON.stringify([...tags, `chunk_${index + 1}`])
+    }))
+  });
+
+  return document;
+}
+
 async function main() {
-  await prisma.metric.deleteMany();
-  await prisma.deliverable.deleteMany();
-  await prisma.booking.deleteMany();
-  await prisma.invite.deleteMany();
-  await prisma.approval.deleteMany();
   await prisma.toolCall.deleteMany();
   await prisma.agentRun.deleteMany();
-  await prisma.memory.deleteMany();
-  await prisma.campaign.deleteMany();
-  await prisma.creator.deleteMany();
-  await prisma.location.deleteMany();
-  await prisma.restaurant.deleteMany();
+  await prisma.pilotMetric.deleteMany();
+  await prisma.qAReport.deleteMany();
+  await prisma.demoPlan.deleteMany();
+  await prisma.workflowTemplate.deleteMany();
+  await prisma.programTemplate.deleteMany();
+  await prisma.firmMemory.deleteMany();
+  await prisma.documentChunk.deleteMany();
+  await prisma.uploadedDocument.deleteMany();
+  await prisma.firm.deleteMany();
 
-  const restaurant = await prisma.restaurant.create({
+  const firm = await prisma.firm.create({
     data: {
-      name: "Curry & Crave",
-      slug: "curry-and-crave",
-      email: "owner@localbite.test",
-      passwordHash: hashPassword("demo123", "localbite-demo-salt"),
-      category: "Fast casual restaurant",
-      description:
-        "A modern Indian street food restaurant that wants creator visits to produce measurable trial, not vanity impressions.",
-      city: "Austin",
-      cuisine: "Indian street food, chaat, bowls, vegetarian",
-      audience: "students, young professionals, vegetarian food fans, local lunch crowds",
-      defaultOffer: "Complimentary tasting for two plus a creator-only 15 percent follower offer",
-      budgetPreference: 1800,
-      locations: {
-        create: [
-          {
-            name: "Curry & Crave - East Austin",
-            address: "1408 East 6th St, Austin, TX",
-            city: "Austin",
-            serviceHours: "Mon-Fri 11:00-21:00, Sat-Sun 12:00-22:00"
-          },
-          {
-            name: "Curry & Crave - Domain",
-            address: "11821 Rock Rose Ave, Austin, TX",
-            city: "Austin",
-            serviceHours: "Mon-Sun 11:00-22:00"
-          }
-        ]
-      }
-    },
-    include: { locations: true }
-  });
-
-  const creatorData = [
-    {
-      name: "Maya Patel",
-      handle: "@mayaeatsatx",
-      city: "Austin",
-      primaryPlatform: "Instagram",
-      niches: "food, indian, local, vegetarian",
-      followerCount: 42000,
-      engagementRate: 6.8,
-      averageViews: 18500,
-      qualityScore: 92,
-      reliabilityScore: 94,
-      baseRate: 450,
-      bio: "Austin food creator known for detailed vegetarian and South Asian restaurant guides."
-    },
-    {
-      name: "Leo Martinez",
-      handle: "@tacolunchclub",
-      city: "Austin",
-      primaryPlatform: "TikTok",
-      niches: "food, lunch, local, student",
-      followerCount: 68000,
-      engagementRate: 5.9,
-      averageViews: 31500,
-      qualityScore: 86,
-      reliabilityScore: 88,
-      baseRate: 620,
-      bio: "Short-form creator focused on affordable lunch spots around Austin."
-    },
-    {
-      name: "Nora Brooks",
-      handle: "@datenightnora",
-      city: "Austin",
-      primaryPlatform: "Instagram",
-      niches: "dining, lifestyle, date night, local",
-      followerCount: 31000,
-      engagementRate: 4.7,
-      averageViews: 12600,
-      qualityScore: 90,
-      reliabilityScore: 91,
-      baseRate: 380,
-      bio: "Lifestyle creator with polished restaurant reels and reliable content turnaround."
-    },
-    {
-      name: "Dev Singh",
-      handle: "@devtriesdallas",
-      city: "Dallas",
-      primaryPlatform: "TikTok",
-      niches: "food, indian, spicy, travel",
-      followerCount: 54000,
-      engagementRate: 5.3,
-      averageViews: 24000,
-      qualityScore: 84,
-      reliabilityScore: 82,
-      baseRate: 520,
-      bio: "Texas food creator who travels for South Asian and spicy food stories."
-    },
-    {
-      name: "Grace Lee",
-      handle: "@familyplatesatx",
-      city: "Austin",
-      primaryPlatform: "Instagram",
-      niches: "family, restaurant, local, weekend",
-      followerCount: 22000,
-      engagementRate: 7.1,
-      averageViews: 9800,
-      qualityScore: 81,
-      reliabilityScore: 96,
-      baseRate: 260,
-      bio: "Parent-focused creator highlighting family friendly restaurants and weekend offers."
-    },
-    {
-      name: "Amelia Chen",
-      handle: "@austinvegtable",
-      city: "Austin",
-      primaryPlatform: "TikTok",
-      niches: "vegetarian, vegan, food, local",
-      followerCount: 36000,
-      engagementRate: 6.2,
-      averageViews: 19800,
-      qualityScore: 89,
-      reliabilityScore: 90,
-      baseRate: 410,
-      bio: "Plant-forward creator with strong vegetarian audience overlap."
-    },
-    {
-      name: "Jordan Reed",
-      handle: "@512bites",
-      city: "Austin",
-      primaryPlatform: "Instagram",
-      niches: "food, restaurant, nightlife, local",
-      followerCount: 78000,
-      engagementRate: 3.8,
-      averageViews: 28000,
-      qualityScore: 78,
-      reliabilityScore: 74,
-      baseRate: 700,
-      bio: "High reach Austin dining account with broad restaurant coverage."
-    },
-    {
-      name: "Priya Nair",
-      handle: "@priyaplate",
-      city: "Austin",
-      primaryPlatform: "Instagram",
-      niches: "indian, food, family, vegetarian",
-      followerCount: 18500,
-      engagementRate: 8.3,
-      averageViews: 8500,
-      qualityScore: 94,
-      reliabilityScore: 97,
-      baseRate: 240,
-      bio: "Micro creator with excellent audience fit for Indian vegetarian dishes."
-    }
-  ];
-
-  await prisma.creator.createMany({ data: creatorData });
-  const creators = await prisma.creator.findMany();
-  const creatorByHandle = Object.fromEntries(creators.map((creator) => [creator.handle, creator]));
-
-  const campaign = await prisma.campaign.create({
-    data: {
-      restaurantId: restaurant.id,
-      title: "Weekday Lunch Trial",
-      goal: "Drive first-time lunch visits with measurable creator redemptions",
-      offer: "Free signature chaat flight for creator plus 15 percent follower offer",
-      budget: 1800,
-      targetCity: "Austin",
-      startDate: new Date("2026-06-01T00:00:00.000Z"),
-      endDate: new Date("2026-06-21T00:00:00.000Z"),
-      status: "ACTIVE"
+      name: "ArcWorks Studio",
+      slug: "arcworks-studio",
+      email: "pilot@snaptrude.test",
+      passwordHash: hashPassword("demo123", "snaptrude-demo-salt"),
+      size: "85-person architecture firm",
+      region: "Texas and Southeast US",
+      projectTypes: "education, healthcare, workplace, mixed-use, renovation",
+      currentTools: "Revit, Rhino, Excel, PowerPoint, Bluebeam",
+      pilotGoals:
+        "Reduce RFP-to-concept time, standardize school programming, and prove Snaptrude workflows to a 10-person pilot team.",
+      targetWorkflows:
+        "RFP-to-program, site study, adjacency planning, massing options, presentation, Revit export handoff",
+      onboardingStage: "PILOT_READY"
     }
   });
 
-  await prisma.campaign.create({
-    data: {
-      restaurantId: restaurant.id,
-      title: "Vegetarian Bowl Push",
-      goal: "Increase vegetarian bowl awareness before the summer menu drop",
-      offer: "Creator tasting for two plus vegetarian bowl discount code",
-      budget: 1200,
-      targetCity: "Austin",
-      startDate: new Date("2026-07-05T00:00:00.000Z"),
-      endDate: new Date("2026-07-19T00:00:00.000Z"),
-      status: "PLANNED"
-    }
-  });
+  const rfp = await createDocument(firm.id, "rfp", "Austin High School RFP.txt", rfpText, [
+    "education",
+    "rfp",
+    "program"
+  ]);
+  const standards = await createDocument(firm.id, "standard", "ArcWorks Design Standards.txt", standardsText, [
+    "standards",
+    "presentation",
+    "revit"
+  ]);
+  const excel = await createDocument(firm.id, "excel_program", "High School Program.csv", excelText, [
+    "excel",
+    "education",
+    "area_rule"
+  ]);
 
-  const maya = creatorByHandle["@mayaeatsatx"];
-  const leo = creatorByHandle["@tacolunchclub"];
-  const priya = creatorByHandle["@priyaplate"];
-  const grace = creatorByHandle["@familyplatesatx"];
-
-  await prisma.invite.createMany({
+  await prisma.firmMemory.createMany({
     data: [
       {
-        campaignId: campaign.id,
-        creatorId: maya.id,
-        status: "SENT",
-        compensation: maya.baseRate,
-        message: "Invite sent for Weekday Lunch Trial with chaat flight offer."
+        firmId: firm.id,
+        category: "room_naming",
+        key: "client_room_names",
+        value: "Use title case and avoid abbreviations in client-facing room names.",
+        confidence: 0.92,
+        sourceDocumentId: standards.id,
+        evidenceText: "ArcWorks room naming uses title case and avoids abbreviations in client-facing outputs.",
+        tags: JSON.stringify(["standards", "presentation"])
       },
       {
-        campaignId: campaign.id,
-        creatorId: leo.id,
-        status: "ACCEPTED",
-        compensation: leo.baseRate,
-        message: "Invite accepted for creator lunch visit and TikTok deliverable."
+        firmId: firm.id,
+        category: "department_standard",
+        key: "education_department_groups",
+        value: "Group school programs as Learning, Administration, Community, Athletics, Support, and Outdoor.",
+        confidence: 0.9,
+        sourceDocumentId: standards.id,
+        evidenceText: "Departments are grouped as Learning, Administration, Community, Athletics, Support, and Outdoor.",
+        tags: JSON.stringify(["education", "program"])
       },
       {
-        campaignId: campaign.id,
-        creatorId: priya.id,
-        status: "ACCEPTED",
-        compensation: priya.baseRate,
-        message: "Invite accepted for vegetarian lunch story and reel."
-      }
-    ]
-  });
-
-  const invites = await prisma.invite.findMany({ where: { campaignId: campaign.id } });
-  const inviteByCreatorId = Object.fromEntries(invites.map((invite) => [invite.creatorId, invite]));
-  const location = restaurant.locations[0];
-
-  const bookingLeo = await prisma.booking.create({
-    data: {
-      campaignId: campaign.id,
-      inviteId: inviteByCreatorId[leo.id].id,
-      creatorId: leo.id,
-      locationId: location.id,
-      scheduledAt: new Date("2026-06-04T21:30:00.000Z"),
-      status: "CONFIRMED",
-      notes: "Seat near window; staff should provide discount card for audience offer."
-    }
-  });
-
-  const bookingPriya = await prisma.booking.create({
-    data: {
-      campaignId: campaign.id,
-      inviteId: inviteByCreatorId[priya.id].id,
-      creatorId: priya.id,
-      locationId: location.id,
-      scheduledAt: new Date("2026-06-06T20:30:00.000Z"),
-      status: "CONFIRMED",
-      notes: "Vegetarian tasting priority; ask creator to mention follower code."
-    }
-  });
-
-  const deliverableLeo = await prisma.deliverable.create({
-    data: {
-      campaignId: campaign.id,
-      bookingId: bookingLeo.id,
-      creatorId: leo.id,
-      platform: "TikTok",
-      contentUrl: "https://example.com/tacolunchclub/lunch-trial",
-      caption: "Austin lunch find with a measurable follower offer.",
-      approvalStatus: "APPROVED",
-      postedAt: new Date("2026-06-05T18:00:00.000Z")
-    }
-  });
-
-  const deliverablePriya = await prisma.deliverable.create({
-    data: {
-      campaignId: campaign.id,
-      bookingId: bookingPriya.id,
-      creatorId: priya.id,
-      platform: "Instagram",
-      contentUrl: "https://example.com/priyaplate/chaat-reel",
-      caption: "Vegetarian chaat flight and lunch offer.",
-      approvalStatus: "APPROVED",
-      postedAt: new Date("2026-06-07T17:00:00.000Z")
-    }
-  });
-
-  await prisma.metric.createMany({
-    data: [
-      {
-        campaignId: campaign.id,
-        deliverableId: deliverableLeo.id,
-        creatorId: leo.id,
-        views: 34400,
-        likes: 2100,
-        comments: 94,
-        saves: 282,
-        shares: 186,
-        redemptions: 43,
-        attributedRevenue: 1677,
-        cost: leo.baseRate
-      },
-      {
-        campaignId: campaign.id,
-        deliverableId: deliverablePriya.id,
-        creatorId: priya.id,
-        views: 9800,
-        likes: 1080,
-        comments: 71,
-        saves: 194,
-        shares: 88,
-        redemptions: 37,
-        attributedRevenue: 1443,
-        cost: priya.baseRate
-      }
-    ]
-  });
-
-  await prisma.memory.createMany({
-    data: [
-      {
-        restaurantId: restaurant.id,
-        type: "preference",
-        key: "creator_size",
-        value: "Prefer micro and mid-tier creators with strong local redemption quality over broad reach.",
+        firmId: firm.id,
+        category: "area_rule",
+        key: "classroom_average_area",
+        value: "General classrooms should average 850 SF.",
         confidence: 0.88,
-        source: "seed"
+        sourceDocumentId: rfp.id,
+        evidenceText: "Classrooms should average 850 SF.",
+        tags: JSON.stringify(["education", "area"])
       },
       {
-        restaurantId: restaurant.id,
-        type: "preference",
-        key: "best_visit_window",
-        value: "Weekday 16:00-17:30 visits are easiest for staff and produce cleaner lunch attribution.",
-        confidence: 0.84,
-        source: "seed"
+        firmId: firm.id,
+        category: "adjacency_rule",
+        key: "secure_entry_admin",
+        value: "Administration should sit near the secure vestibule and reception.",
+        confidence: 0.86,
+        sourceDocumentId: rfp.id,
+        evidenceText: "Administration must be near the secure entry.",
+        tags: JSON.stringify(["education", "adjacency"])
       },
       {
-        restaurantId: restaurant.id,
-        type: "learning",
-        key: "high_intent_creators",
-        value: "Vegetarian and Indian food creators generate more saves and redemptions than generic nightlife creators.",
-        confidence: 0.91,
-        source: "Weekday Lunch Trial"
+        firmId: firm.id,
+        category: "presentation_style",
+        key: "clean_blue_sheet_style",
+        value: "Use clean white presentation sheets with muted blue accents and one key diagram per sheet.",
+        confidence: 0.9,
+        sourceDocumentId: standards.id,
+        evidenceText: "Preferred presentation style is clean white sheets with muted blue accents.",
+        tags: JSON.stringify(["presentation"])
+      },
+      {
+        firmId: firm.id,
+        category: "revit_export_preference",
+        key: "preserve_revit_parameters",
+        value: "Revit export handoff should preserve room names, department parameters, levels, floors, wall types, and furniture placeholders.",
+        confidence: 0.88,
+        sourceDocumentId: standards.id,
+        evidenceText: "Revit exports should preserve room names, department parameters, levels, floor objects, wall types, and furniture placeholders.",
+        tags: JSON.stringify(["revit", "handoff"])
+      },
+      {
+        firmId: firm.id,
+        category: "pilot_goal",
+        key: "ten_day_concept_package",
+        value: "Pilot success means producing a first concept package within 10 business days.",
+        confidence: 0.82,
+        sourceDocumentId: rfp.id,
+        evidenceText: "The district expects a first concept package in 10 business days.",
+        tags: JSON.stringify(["pilot", "success"])
       }
+    ]
+  });
+
+  const memoryKeys = JSON.stringify([
+    "client_room_names",
+    "education_department_groups",
+    "classroom_average_area",
+    "secure_entry_admin"
+  ]);
+
+  const program = await prisma.programTemplate.create({
+    data: {
+      firmId: firm.id,
+      title: "High School Pilot Program Template",
+      projectType: "school",
+      departments: JSON.stringify(["Learning", "Administration", "Community", "Athletics", "Support", "Outdoor"]),
+      spaces: JSON.stringify([
+        { department: "Learning", name: "General Classroom", quantity: 24, targetArea: 850 },
+        { department: "Learning", name: "Science Lab", quantity: 6, targetArea: 1200 },
+        { department: "Community", name: "Media Center", quantity: 1, targetArea: 4200 },
+        { department: "Athletics", name: "Gymnasium", quantity: 1, targetArea: 9600 }
+      ]),
+      memoryKeysUsed: memoryKeys,
+      status: "DRAFT"
+    }
+  });
+
+  const workflow = await prisma.workflowTemplate.create({
+    data: {
+      firmId: firm.id,
+      title: "Education RFP-to-Concept Workflow",
+      projectType: "school",
+      stages: JSON.stringify([
+        "Upload RFP and program CSV",
+        "Generate program table",
+        "Create adjacency graph",
+        "Explore massing options",
+        "Prepare concept sheets",
+        "Validate Revit export handoff"
+      ]),
+      promptPack: JSON.stringify([
+        "Create a school program using ArcWorks department naming.",
+        "Generate adjacency options that place admin near secure entry and commons near media/cafeteria.",
+        "Create massing options that preserve after-hours gym access."
+      ]),
+      checklist: JSON.stringify([
+        "RFP spaces mapped",
+        "Area targets checked",
+        "Adjacency assumptions cited",
+        "Presentation style applied",
+        "Revit handoff notes included"
+      ]),
+      memoryKeysUsed: memoryKeys,
+      status: "DRAFT"
+    }
+  });
+
+  await prisma.qAReport.create({
+    data: {
+      firmId: firm.id,
+      title: "High School Pilot QA Report",
+      projectType: "school",
+      findings: JSON.stringify([
+        "Program template includes required core departments.",
+        "Classroom and lab area targets align with uploaded RFP.",
+        "Workflow cites secure entry and after-hours gym access requirements."
+      ]),
+      missingItems: JSON.stringify(["Confirm special education room quantities before firm-ready approval."]),
+      riskLevel: "MEDIUM",
+      memoryKeysUsed: JSON.stringify(["classroom_average_area", "secure_entry_admin", "preserve_revit_parameters"]),
+      status: "DRAFT"
+    }
+  });
+
+  await prisma.demoPlan.create({
+    data: {
+      firmId: firm.id,
+      title: "ArcWorks School Pilot Training Demo",
+      projectType: "school",
+      agenda: JSON.stringify([
+        "Open with RFP upload and document extraction.",
+        "Generate program table from CSV.",
+        "Review adjacency graph with firm standards.",
+        "Create two massing options.",
+        "Assemble concept sheets and export handoff checklist."
+      ]),
+      successCriteria: JSON.stringify([
+        "Pilot team can reproduce workflow in under 45 minutes.",
+        "Generated program uses ArcWorks naming standards.",
+        "QA report catches at least one missing RFP requirement."
+      ]),
+      memoryKeysUsed: JSON.stringify(["client_room_names", "clean_blue_sheet_style", "ten_day_concept_package"]),
+      status: "DRAFT"
+    }
+  });
+
+  await prisma.pilotMetric.createMany({
+    data: [
+      { firmId: firm.id, metricName: "documents_processed", value: 3, unit: "documents", source: "seed" },
+      { firmId: firm.id, metricName: "structured_memories", value: 7, unit: "memories", source: "seed" },
+      { firmId: firm.id, metricName: "estimated_hours_saved", value: 18, unit: "hours", source: "seed" },
+      { firmId: firm.id, metricName: "pilot_users_ready", value: 10, unit: "users", source: "seed" },
+      { firmId: firm.id, metricName: "workflow_readiness", value: 82, unit: "percent", source: "seed" }
     ]
   });
 
   const agentRun = await prisma.agentRun.create({
     data: {
-      restaurantId: restaurant.id,
-      agent: "outreach",
-      provider: "gemini",
+      firmId: firm.id,
+      agent: "workflow",
+      provider: "openai",
       mode: "demo",
-      prompt: "Draft invites for the best local creators, but do not send before approval.",
-      contextSnapshot: JSON.stringify({ restaurant: restaurant.name, campaign: campaign.title }),
+      prompt: "Create a Snaptrude-ready education workflow for ArcWorks.",
+      contextSnapshot: JSON.stringify({ firm: firm.name, documents: [rfp.filename, standards.filename, excel.filename] }),
+      retrievedMemory: JSON.stringify({ memoryKeysUsed: JSON.parse(memoryKeys) }),
       output: JSON.stringify({
-        summary: "Drafted invite messages for local creators and queued the send action for approval.",
-        recommendations: ["Review creator compensation before approving.", "Keep rights reuse language in every invite."],
-        nextActions: ["Approve or reject the pending invite action."],
-        riskFlags: ["No message has been sent automatically."]
+        summary: "Created an education RFP-to-concept workflow grounded in ArcWorks standards.",
+        recommendations: ["Run QA before marking the workflow firm-ready.", "Use the school pilot demo with the 10-person pilot team."],
+        nextActions: ["Review draft workflow.", "Confirm special education quantities."],
+        risks: ["Special education room quantities need human confirmation."]
       }),
-      status: "COMPLETED"
+      handoff: JSON.stringify({
+        firmId: firm.id,
+        sourceDocumentIds: [rfp.id, standards.id, excel.id],
+        memoryKeysUsed: JSON.parse(memoryKeys),
+        artifactsCreated: [{ type: "workflow_template", id: workflow.id }],
+        openQuestions: ["Confirm special education room quantities."],
+        risks: ["Some RFP requirements need owner confirmation."]
+      })
     }
   });
 
   await prisma.toolCall.create({
     data: {
       agentRunId: agentRun.id,
-      name: "createInvite",
-      input: JSON.stringify({ campaignId: campaign.id, creatorIds: [grace.id] }),
-      output: JSON.stringify({ approvalRequired: true }),
-      status: "REQUIRES_APPROVAL"
+      name: "retrieveMemory",
+      input: JSON.stringify({ task: "workflow_generation", projectType: "school" }),
+      output: JSON.stringify({ memoryKeysUsed: JSON.parse(memoryKeys) }),
+      status: "COMPLETED"
     }
   });
 
-  await prisma.approval.create({
-    data: {
-      restaurantId: restaurant.id,
-      agentRunId: agentRun.id,
-      toolName: "createInvite",
-      proposedAction: JSON.stringify({
-        type: "create_invites",
-        campaignId: campaign.id,
-        invites: [
-          {
-            creatorId: grace.id,
-            creatorName: grace.name,
-            compensation: grace.baseRate,
-            message:
-              "Hi Grace, Curry & Crave would love to host you for our Weekday Lunch Trial. The offer is a tasting for two plus a follower discount code, with one Instagram deliverable requested within 48 hours."
-          }
-        ]
-      }),
-      rationale: "Invites represent external outreach and require restaurant approval before being sent.",
-      status: "PENDING"
-    }
-  });
-
-  console.log("Seeded LocalBite Agents demo workspace.");
-  console.log("Login: owner@localbite.test / demo123");
+  console.log("Seeded Snaptrude Firm Onboarding Copilot workspace.");
+  console.log("Login: pilot@snaptrude.test / demo123");
+  console.log(`Seeded source program: ${program.title}`);
 }
 
 main()

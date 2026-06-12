@@ -2,11 +2,11 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 
-export const SESSION_COOKIE = "localbite_session";
+export const SESSION_COOKIE = "snaptrude_copilot_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 function getSecret() {
-  return process.env.AUTH_SECRET || "localbite-dev-secret-change-me";
+  return process.env.AUTH_SECRET || "snaptrude-copilot-dev-secret-change-me";
 }
 
 function signPayload(payload: string) {
@@ -19,9 +19,9 @@ function safeCompare(a: string, b: string) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export function createSessionToken(restaurantId: string) {
+export function createSessionToken(firmId: string) {
   const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-  const payload = `${restaurantId}.${expiresAt}`;
+  const payload = `${firmId}.${expiresAt}`;
   return `${payload}.${signPayload(payload)}`;
 }
 
@@ -35,8 +35,8 @@ export function verifySessionToken(token: string | undefined) {
     return null;
   }
 
-  const [restaurantId, expiresText, signature] = parts;
-  const payload = `${restaurantId}.${expiresText}`;
+  const [firmId, expiresText, signature] = parts;
+  const payload = `${firmId}.${expiresText}`;
   const expected = signPayload(payload);
   const expiresAt = Number(expiresText);
 
@@ -48,31 +48,30 @@ export function verifySessionToken(token: string | undefined) {
     return null;
   }
 
-  return restaurantId;
+  return firmId;
 }
 
-export async function getCurrentRestaurant() {
+export async function getCurrentFirm() {
   const cookieStore = await cookies();
-  const restaurantId = verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value);
+  const firmId = verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value);
 
-  if (!restaurantId) {
+  if (!firmId) {
     return null;
   }
 
-  return prisma.restaurant.findUnique({
-    where: { id: restaurantId },
-    include: { locations: true }
+  return prisma.firm.findUnique({
+    where: { id: firmId }
   });
 }
 
-export async function requireRestaurant() {
-  const restaurant = await getCurrentRestaurant();
+export async function requireFirm() {
+  const firm = await getCurrentFirm();
 
-  if (!restaurant) {
+  if (!firm) {
     throw new Error("UNAUTHENTICATED");
   }
 
-  return restaurant;
+  return firm;
 }
 
 export function sessionCookieOptions() {

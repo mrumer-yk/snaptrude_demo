@@ -1,18 +1,21 @@
 {
-  "name": "localbite-agents",
+  "name": "snaptrude-firm-onboarding-copilot",
   "version": "0.1.0",
   "private": true,
-  "description": "Agentic AI operations stack for restaurants running local creator campaigns, powered by Gemini with local demo mode.",
+  "description": "Agentic AI onboarding copilot for architecture firms adopting Snaptrude workflows, powered by OpenAI-compatible APIs with local demo mode.",
   "scripts": {
-    "dev": "next dev",
+    "dev": "python scripts/run-full-stack.py",
+    "frontend:dev": "next dev -p 3000",
+    "backend:dev": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload",
     "build": "prisma generate && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
+    "backend:seed": "python backend/seed.py",
     "db:push": "tsx prisma/bootstrap.ts",
     "db:seed": "tsx prisma/seed.ts",
-    "setup": "prisma generate && tsx prisma/bootstrap.ts && tsx prisma/seed.ts",
-    "test": "tsx scripts/smoke-test.ts"
+    "setup": "prisma generate && python backend/seed.py",
+    "test": "python backend/smoke_test.py"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

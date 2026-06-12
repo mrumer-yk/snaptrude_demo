@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LocalBite Agents",
-  description: "Agentic AI stack for restaurants running local creator campaigns."
+  title: "Snaptrude Firm Onboarding Copilot",
+  description: "Agentic AI onboarding copilot for architecture firms adopting Snaptrude."
 };
 
 export default function RootLayout({

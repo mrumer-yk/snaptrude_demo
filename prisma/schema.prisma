@@ -7,176 +7,157 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Restaurant {
-  id               String      @id @default(cuid())
+model Firm {
+  id               String             @id @default(cuid())
   name             String
-  slug             String      @unique
-  email            String      @unique
+  slug             String             @unique
+  email            String             @unique
   passwordHash     String
-  category         String
-  description      String
-  city             String
-  cuisine          String
-  audience         String
-  defaultOffer     String
-  budgetPreference Int
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  locations        Location[]
-  campaigns        Campaign[]
-  memories         Memory[]
+  size             String
+  region           String
+  projectTypes     String
+  currentTools     String
+  pilotGoals       String
+  targetWorkflows  String
+  onboardingStage  String             @default("DISCOVERY")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  documents        UploadedDocument[]
+  chunks           DocumentChunk[]
+  memories         FirmMemory[]
+  programTemplates ProgramTemplate[]
+  workflowTemplates WorkflowTemplate[]
+  demoPlans        DemoPlan[]
+  qaReports        QAReport[]
+  pilotMetrics     PilotMetric[]
   agentRuns        AgentRun[]
-  approvals        Approval[]
 }
 
-model Location {
-  id           String     @id @default(cuid())
-  restaurantId String
-  name         String
-  address      String
-  city         String
-  serviceHours String
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  bookings     Booking[]
+model UploadedDocument {
+  id              String          @id @default(cuid())
+  firmId          String
+  type            String
+  filename        String
+  extractedText   String
+  parsedMetadata  String
+  createdAt       DateTime        @default(now())
+  firm            Firm            @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  chunks          DocumentChunk[]
+  memories        FirmMemory[]
 }
 
-model Creator {
-  id               String        @id @default(cuid())
-  name             String
-  handle           String        @unique
-  city             String
-  primaryPlatform  String
-  niches           String
-  followerCount    Int
-  engagementRate   Float
-  averageViews     Int
-  qualityScore     Int
-  reliabilityScore Int
-  baseRate         Int
-  bio              String
-  createdAt        DateTime      @default(now())
-  invites          Invite[]
-  bookings         Booking[]
-  deliverables     Deliverable[]
-  metrics          Metric[]
+model DocumentChunk {
+  id                 String           @id @default(cuid())
+  firmId             String
+  uploadedDocumentId String
+  category           String
+  text               String
+  tags               String
+  createdAt          DateTime         @default(now())
+  firm               Firm             @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
 }
 
-model Campaign {
-  id           String        @id @default(cuid())
-  restaurantId String
-  title        String
-  goal         String
-  offer        String
-  budget       Int
-  targetCity   String
-  startDate    DateTime
-  endDate      DateTime
-  status       String        @default("PLANNED")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  invites      Invite[]
-  bookings     Booking[]
-  deliverables Deliverable[]
-  metrics      Metric[]
+model FirmMemory {
+  id               String            @id @default(cuid())
+  firmId           String
+  category         String
+  key              String
+  value            String
+  confidence       Float             @default(0.8)
+  sourceDocumentId String?
+  evidenceText     String?
+  tags             String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  firm             Firm              @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  sourceDocument   UploadedDocument? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
 }
 
-model Invite {
-  id           String    @id @default(cuid())
-  campaignId   String
-  creatorId    String
-  status       String    @default("DRAFT")
-  compensation Int
-  message      String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  campaign     Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  creator      Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  bookings     Booking[]
+model ProgramTemplate {
+  id             String   @id @default(cuid())
+  firmId         String
+  title          String
+  projectType    String
+  departments    String
+  spaces         String
+  memoryKeysUsed String
+  status         String   @default("DRAFT")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  firm           Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
 }
 
-model Booking {
-  id          String     @id @default(cuid())
-  campaignId  String
-  inviteId    String?
-  creatorId   String
-  locationId  String
-  scheduledAt DateTime
-  status      String     @default("PROPOSED")
-  notes       String
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  invite      Invite?    @relation(fields: [inviteId], references: [id], onDelete: SetNull)
-  creator     Creator    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  location    Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  deliverables Deliverable[]
+model WorkflowTemplate {
+  id             String   @id @default(cuid())
+  firmId         String
+  title          String
+  projectType    String
+  stages         String
+  promptPack     String
+  checklist      String
+  memoryKeysUsed String
+  status         String   @default("DRAFT")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  firm           Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
 }
 
-model Deliverable {
-  id             String    @id @default(cuid())
-  campaignId     String
-  bookingId      String?
-  creatorId      String
-  platform       String
-  contentUrl     String
-  caption        String
-  approvalStatus String    @default("NEEDS_REVIEW")
-  postedAt       DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  campaign       Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  booking        Booking?  @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  creator        Creator   @relation(fields: [creatorId], references: [id], onDelete: Cascade)
-  metrics        Metric[]
+model DemoPlan {
+  id             String   @id @default(cuid())
+  firmId         String
+  title          String
+  projectType    String
+  agenda         String
+  successCriteria String
+  memoryKeysUsed String
+  status         String   @default("DRAFT")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  firm           Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
 }
 
-model Metric {
-  id                String      @id @default(cuid())
-  campaignId        String
-  deliverableId     String
-  creatorId         String
-  views             Int
-  likes             Int
-  comments          Int
-  saves             Int
-  shares            Int
-  redemptions       Int
-  attributedRevenue Int
-  cost              Int
-  createdAt         DateTime    @default(now())
-  campaign          Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  deliverable       Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
-  creator           Creator     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+model QAReport {
+  id             String   @id @default(cuid())
+  firmId         String
+  title          String
+  projectType    String
+  findings       String
+  missingItems   String
+  riskLevel      String
+  memoryKeysUsed String
+  status         String   @default("DRAFT")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  firm           Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
 }
 
-model Memory {
-  id           String     @id @default(cuid())
-  restaurantId String
-  type         String
-  key          String
-  value        String
-  confidence   Float      @default(0.8)
-  source       String
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+model PilotMetric {
+  id         String   @id @default(cuid())
+  firmId     String
+  metricName String
+  value      Float
+  unit       String
+  source     String
+  recordedAt DateTime @default(now())
+  firm       Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
 }
 
 model AgentRun {
   id              String     @id @default(cuid())
-  restaurantId    String
+  firmId          String
   agent           String
   provider        String
   mode            String
   prompt          String
   contextSnapshot String
+  retrievedMemory String
   output          String
+  handoff         String
   status          String     @default("COMPLETED")
   createdAt       DateTime   @default(now())
-  restaurant      Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  firm            Firm       @relation(fields: [firmId], references: [id], onDelete: Cascade)
   toolCalls       ToolCall[]
-  approvals       Approval[]
 }
 
 model ToolCall {
@@ -188,19 +169,4 @@ model ToolCall {
   status     String
   createdAt  DateTime @default(now())
   agentRun   AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
-}
-
-model Approval {
-  id             String     @id @default(cuid())
-  restaurantId   String
-  agentRunId     String?
-  toolName       String
-  proposedAction String
-  rationale      String
-  status         String     @default("PENDING")
-  result         String?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
-  restaurant     Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  agentRun       AgentRun?  @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
 }

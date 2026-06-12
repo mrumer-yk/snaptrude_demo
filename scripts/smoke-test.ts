@@ -1,6 +1,5 @@
-import { calculateFitScore } from "../lib/creator-fit";
-import { summarizeMetrics } from "../lib/metrics";
 import { prisma } from "../lib/prisma";
+import { retrieveFirmMemory } from "../lib/snaptrude/memory";
 
 async function assert(condition: unknown, message: string) {
   if (!condition) {
@@ -9,38 +8,46 @@ async function assert(condition: unknown, message: string) {
 }
 
 async function main() {
-  const restaurant = await prisma.restaurant.findUnique({
-    where: { email: "owner@localbite.test" },
-    include: { campaigns: { include: { metrics: true } } }
+  const firm = await prisma.firm.findUnique({
+    where: { email: "pilot@snaptrude.test" },
+    include: {
+      documents: true,
+      memories: true,
+      programTemplates: true,
+      workflowTemplates: true,
+      qaReports: true,
+      demoPlans: true,
+      pilotMetrics: true
+    }
   });
 
-  await assert(restaurant, "Seeded restaurant is missing.");
+  await assert(firm, "Seeded firm is missing.");
+  await assert(firm!.documents.length >= 3, "Expected seeded RFP, standards, and Excel/program documents.");
+  await assert(firm!.memories.length >= 5, "Expected at least five structured memories.");
+  await assert(firm!.programTemplates.length >= 1, "Expected a seeded program template.");
+  await assert(firm!.workflowTemplates.length >= 1, "Expected a seeded workflow template.");
+  await assert(firm!.qaReports.length >= 1, "Expected a seeded QA report.");
+  await assert(firm!.demoPlans.length >= 1, "Expected a seeded training demo plan.");
 
-  const creators = await prisma.creator.findMany();
-  await assert(creators.length >= 6, "Expected at least six seeded creators.");
-
-  const bestCreator = creators
-    .map((creator) => ({
-      creator,
-      fitScore: calculateFitScore(restaurant!, creator, restaurant!.campaigns[0])
-    }))
-    .sort((a, b) => b.fitScore - a.fitScore)[0];
-
-  await assert(bestCreator.fitScore >= 75, "Creator fit score should rank a strong local match.");
-
-  const campaign = restaurant!.campaigns[0];
-  const summary = summarizeMetrics(campaign.metrics);
-  await assert(summary.views > 0, "ROI summary should include seeded views.");
-  await assert(summary.roas > 1, "Seeded campaign should have positive ROAS.");
-
-  const pendingApproval = await prisma.approval.findFirst({
-    where: { restaurantId: restaurant!.id, status: "PENDING" }
+  const retrieval = await retrieveFirmMemory(firm!.id, {
+    task: "program_generation",
+    projectType: "school",
+    query: "Generate a school program template using firm standards."
   });
-  await assert(pendingApproval, "Expected at least one pending approval.");
+
+  await assert(retrieval.structuredMemories.length > 0, "Memory retrieval should return structured memories.");
+  await assert(retrieval.sourceChunks.length > 0, "Memory retrieval should return source chunks.");
+  await assert(
+    retrieval.memoryKeysUsed.includes("education_department_groups"),
+    "Retrieval should include a relevant department memory."
+  );
+
+  const readiness = firm!.pilotMetrics.find((metric) => metric.metricName === "workflow_readiness");
+  await assert(readiness && readiness.value >= 80, "Workflow readiness metric should be seeded.");
 
   console.log("Smoke test passed.");
-  console.log(`Top creator: ${bestCreator.creator.name} (${bestCreator.fitScore}/100 fit)`);
-  console.log(`Campaign ROAS: ${summary.roas}x`);
+  console.log(`Firm: ${firm!.name}`);
+  console.log(`Memories retrieved: ${retrieval.memoryKeysUsed.join(", ")}`);
 }
 
 main()

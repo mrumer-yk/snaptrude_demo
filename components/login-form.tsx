@@ -6,7 +6,7 @@ import { LogIn } from "lucide-react";
 
 export function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("owner@localbite.test");
+  const [email, setEmail] = useState("pilot@snaptrude.test");
   const [password, setPassword] = useState("demo123");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,7 +26,7 @@ export function LoginForm() {
 
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
-      setError(payload.error ?? "Login failed.");
+      setError(payload.error ?? payload.detail ?? "Login failed.");
       return;
     }
 
@@ -43,7 +43,7 @@ export function LoginForm() {
         <p className="metric-label">Demo workspace</p>
         <h2 className="mt-2 text-2xl font-semibold text-ink">Sign in</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Use the seeded restaurant account to explore the agent stack.
+          Use the seeded architecture firm account to explore the onboarding pipeline.
         </p>
       </div>
       <label className="mt-6 block text-sm font-medium text-slate-700">
